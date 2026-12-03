@@ -16,13 +16,17 @@ RAW="https://raw.githubusercontent.com/$REPO/$BRANCH/android-privacy.sh"
 
 clear 2>/dev/null || true
 cat <<'EOF'
-  ╔═══════════════════════════════════╗
-  ║   A N D R O I D   P R I V A C Y   ║
-  ║   no-root · adb · debloat+harden  ║
-  ╚═══════════════════════════════════╝
-        Made by gpsn0w & Claude
-        Keep Privacy First
-================================================
+
+   ____                _      _  _   _         _
+  |  _ \  _ __   ___  (_)  __| || \ | |  __ _ | |_    ___   _ __
+  | | | || '__| / _ \ | | / _` ||  \| | / _` || __|  / _ \ | '__|
+  | |_| || |   | (_) || || (_| || |\  || (_| || |_  | (_) || |
+  |____/ |_|    \___/ |_| \__,_||_| \_| \__,_| \__|  \___/ |_|
+
+      [ Universal Android Privacy Tool ] v2.0
+                  Made by gpsn0w & Claude
+                      Keep Privacy First
+  ============================================================
 EOF
 echo
 
