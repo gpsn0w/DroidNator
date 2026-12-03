@@ -80,6 +80,7 @@ $HardPerms = @(
 )
 
 $DialerPkg = 'io.github.securephoneapps.securedialer'
+$DialerApkUrl = if ($env:DIALER_APK_URL) { $env:DIALER_APK_URL } else { 'https://github.com/gpsn0w/android-privacy/releases/latest/download/SecureDialer-debug.apk' }
 
 # key, Name, package, source(play/fdroid), description
 $Apps = @(
@@ -288,7 +289,16 @@ function Cmd-InstallDialer ($apk) {
     if ($PSScriptRoot) { $cands = @((Join-Path $PSScriptRoot 'SecureDialer-debug.apk')) + $cands }
     foreach ($c in $cands) { if (Test-Path $c) { $apk = $c; break } }
   }
-  if (-not $apk -or -not (Test-Path $apk)) { Die "APK not found. Usage: install-dialer <path>" }
+  # Not found locally? Download the published build.
+  if (-not $apk -or -not (Test-Path $apk)) {
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) 'SecureDialer-debug.apk'
+    Head "Downloading Secure Dialer"
+    OK "from: $DialerApkUrl"
+    try { Invoke-WebRequest -UseBasicParsing -Uri $DialerApkUrl -OutFile $tmp }
+    catch { Die "Download failed. Pass a local path: install-dialer <apk>" }
+    $apk = $tmp
+  }
+  if (-not (Test-Path $apk)) { Die "APK not found. Usage: install-dialer <path>" }
   Head "Installing Secure Dialer"
   OK "apk: $apk"
   $r = & $ADB install -r -g -d $apk 2>&1

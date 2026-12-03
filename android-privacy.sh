@@ -439,18 +439,28 @@ EOF
 # ---------------------------------------------------------------------------
 # The Secure Dialer fork (GPLv3, two-way call recording). Package + label:
 DIALER_PKG="io.github.securephoneapps.securedialer"
+# Published build (GitHub Release). Override with DIALER_APK_URL=... if you fork it.
+DIALER_APK_URL="${DIALER_APK_URL:-https://github.com/gpsn0w/android-privacy/releases/latest/download/SecureDialer-debug.apk}"
 
 cmd_install_dialer() {
   need_adb
-  # Find the APK: explicit arg > next to this script > current dir.
+  # Find the APK: explicit arg > next to this script > current dir > download.
   local apk="${1:-}"
   if [ -z "$apk" ]; then
-    local here; here="$(cd "$(dirname "$0")" && pwd)"
+    local here; here="$(cd "$(dirname "$0")" 2>/dev/null && pwd)" || here="."
     for cand in "$here/SecureDialer-debug.apk" "./SecureDialer-debug.apk"; do
       [ -f "$cand" ] && { apk="$cand"; break; }
     done
   fi
-  [ -n "$apk" ] && [ -f "$apk" ] || die "APK not found. Usage: install-dialer /path/to/SecureDialer-debug.apk"
+  # Not found locally? Download the published build.
+  if [ -z "$apk" ] || [ ! -f "$apk" ]; then
+    command -v curl >/dev/null 2>&1 || die "APK not found locally and curl is missing. Pass a path: install-dialer <apk>"
+    local tmp="${TMPDIR:-/tmp}/SecureDialer-debug.apk"
+    head "Downloading Secure Dialer"
+    ok "from: ${C_DIM}$DIALER_APK_URL${C_RST}"
+    curl -fL# -o "$tmp" "$DIALER_APK_URL" || die "Download failed. Pass a local path: install-dialer <apk>"
+    apk="$tmp"
+  fi
 
   head "Installing Secure Dialer"
   ok "apk: ${C_DIM}$apk${C_RST}"
