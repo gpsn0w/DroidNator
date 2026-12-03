@@ -2,7 +2,7 @@
 #
 # android-privacy.sh — universal, no-root Android debloat & privacy hardening
 # ---------------------------------------------------------------------------
-# (c) 2026 Gabriel Zhechev (gpsn0w) — https://github.com/gpsn0w/android-privacy
+# (c) 2026 Gabriel Zhechev (gpsn0w) — https://github.com/gpsn0w/DroidNator
 # All Rights Reserved. Unauthorized copying, modification, or redistribution
 # of this file, in whole or in part, is strictly prohibited. See LICENSE.
 # ---------------------------------------------------------------------------
@@ -447,7 +447,7 @@ EOF
 # The Secure Dialer fork (GPLv3, two-way call recording). Package + label:
 DIALER_PKG="io.github.securephoneapps.securedialer"
 # Published build (GitHub Release). Override with DIALER_APK_URL=... if you fork it.
-DIALER_APK_URL="${DIALER_APK_URL:-https://github.com/gpsn0w/android-privacy/releases/latest/download/SecureDialer-debug.apk}"
+DIALER_APK_URL="${DIALER_APK_URL:-https://github.com/gpsn0w/DroidNator/releases/latest/download/SecureDialer-debug.apk}"
 
 cmd_install_dialer() {
   need_adb

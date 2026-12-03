@@ -1,6 +1,6 @@
 <#
-  Android Privacy — one-line installer for Windows
-    irm https://raw.githubusercontent.com/gpsn0w/android-privacy/main/install.ps1 | iex
+  DroidNator — one-line installer for Windows
+    irm https://raw.githubusercontent.com/gpsn0w/DroidNator/main/install.ps1 | iex
 
   (c) 2026 Gabriel Zhechev (gpsn0w). All Rights Reserved. See LICENSE.
 
@@ -11,7 +11,7 @@
 $ErrorActionPreference = 'Stop'
 
 # --- where the toolkit lives (edit if you fork it) -------------------------
-$Repo   = if ($env:APRIV_REPO)   { $env:APRIV_REPO }   else { 'gpsn0w/android-privacy' }
+$Repo   = if ($env:APRIV_REPO)   { $env:APRIV_REPO }   else { 'gpsn0w/DroidNator' }
 $Branch = if ($env:APRIV_BRANCH) { $env:APRIV_BRANCH } else { 'main' }
 $Raw    = "https://raw.githubusercontent.com/$Repo/$Branch/android-privacy.ps1"
 
@@ -70,7 +70,7 @@ if (-not (Have 'adb')) {
 }
 
 # --- download the toolkit and run it ---------------------------------------
-Write-Host "[*] Loading Android Privacy..."
+Write-Host "[*] Loading DroidNator..."
 Write-Host ""
 try {
   $script = (Invoke-WebRequest -UseBasicParsing -Uri $Raw).Content

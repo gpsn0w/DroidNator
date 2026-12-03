@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Android Privacy — one-line installer for Mac/Linux
-#   bash <(curl -fsSL https://raw.githubusercontent.com/gpsn0w/android-privacy/main/install.sh)
+# DroidNator — one-line installer for Mac/Linux
+#   bash <(curl -fsSL https://raw.githubusercontent.com/gpsn0w/DroidNator/main/install.sh)
 #
 # (c) 2026 Gabriel Zhechev (gpsn0w). All Rights Reserved. See LICENSE.
 #
@@ -10,7 +10,7 @@
 set -u
 
 # --- where the toolkit lives (edit if you fork it) -------------------------
-REPO="${APRIV_REPO:-gpsn0w/android-privacy}"
+REPO="${APRIV_REPO:-gpsn0w/DroidNator}"
 BRANCH="${APRIV_BRANCH:-main}"
 RAW="https://raw.githubusercontent.com/$REPO/$BRANCH/android-privacy.sh"
 
@@ -82,7 +82,7 @@ if ! command -v adb >/dev/null 2>&1; then
 fi
 
 # --- download the toolkit and run it in memory -----------------------------
-echo "[*] Loading Android Privacy…"
+echo "[*] Loading DroidNator…"
 echo
 SCRIPT="$(curl -fsSL "$RAW" 2>/dev/null)"
 if [ -z "$SCRIPT" ]; then

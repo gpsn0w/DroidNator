@@ -1,4 +1,4 @@
-# Android Privacy
+# DroidNator
 
 **Universal, no-root Android debloat & privacy hardening — over ADB.**
 Works on **any** phone (Samsung, Xiaomi, OnePlus, Pixel…), no root, no unlocked
@@ -8,22 +8,25 @@ it only removes bloatware & telemetry and hardens what you keep.
 Made by [gpsn0w](https://github.com/gpsn0w) & Claude · *Keep Privacy First*
 
 ```
-+===================================+
-|   A N D R O I D   P R I V A C Y   |
-|   no-root . adb . debloat+harden  |
-+===================================+
+ ____                _      _  _   _         _
+|  _ \  _ __   ___  (_)  __| || \ | |  __ _ | |_    ___   _ __
+| | | || '__| / _ \ | | / _` ||  \| | / _` || __|  / _ \ | '__|
+| |_| || |   | (_) || || (_| || |\  || (_| || |_  | (_) || |
+|____/ |_|    \___/ |_| \__,_||_| \_| \__,_| \__|  \___/ |_|
+
+      [ Universal Android Privacy Tool ] v2.0
 ```
 
 ## Quick start (one-liner)
 
 **Mac / Linux**
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/gpsn0w/android-privacy/main/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/gpsn0w/DroidNator/main/install.sh)
 ```
 
 **Windows (PowerShell)**
 ```powershell
-irm https://raw.githubusercontent.com/gpsn0w/android-privacy/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/gpsn0w/DroidNator/main/install.ps1 | iex
 ```
 
 The installer checks for **ADB** (and offers to install it via Homebrew / apt / dnf /

@@ -1,7 +1,7 @@
 <#
   android-privacy.ps1 — universal, no-root Android debloat & privacy hardening
   ---------------------------------------------------------------------------
-  (c) 2026 Gabriel Zhechev (gpsn0w) — https://github.com/gpsn0w/android-privacy
+  (c) 2026 Gabriel Zhechev (gpsn0w) — https://github.com/gpsn0w/DroidNator
   All Rights Reserved. Unauthorized copying, modification, or redistribution
   of this file, in whole or in part, is strictly prohibited. See LICENSE.
   ---------------------------------------------------------------------------
@@ -87,7 +87,7 @@ $HardPerms = @(
 )
 
 $DialerPkg = 'io.github.securephoneapps.securedialer'
-$DialerApkUrl = if ($env:DIALER_APK_URL) { $env:DIALER_APK_URL } else { 'https://github.com/gpsn0w/android-privacy/releases/latest/download/SecureDialer-debug.apk' }
+$DialerApkUrl = if ($env:DIALER_APK_URL) { $env:DIALER_APK_URL } else { 'https://github.com/gpsn0w/DroidNator/releases/latest/download/SecureDialer-debug.apk' }
 
 # key, Name, package, source(play/fdroid), description
 # spec: direct:<url> | gh:<owner>/<repo>:<hint> | fdroid:<pkg>  (see Resolve-ApkUrl)
