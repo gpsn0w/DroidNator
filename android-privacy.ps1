@@ -25,11 +25,18 @@ function Warn ($m){ Write-Host "! $m" -ForegroundColor Yellow }
 function Head ($m){ Write-Host ""; Write-Host ("> " + $m) -ForegroundColor Cyan }
 function Banner {
 @"
-  +===================================+
-  |   A N D R O I D   P R I V A C Y   |
-  |   no-root . adb . debloat+harden  |
-  +===================================+
-"@ | Write-Host -ForegroundColor Magenta
+
+   ____                _      _  _   _         _
+  |  _ \  _ __   ___  (_)  __| || \ | |  __ _ | |_    ___   _ __
+  | | | || '__| / _ \ | | / _`` ||  \| | / _`` || __|  / _ \ | '__|
+  | |_| || |   | (_) || || (_| || |\  || (_| || |_  | (_) || |
+  |____/ |_|    \___/ |_| \__,_||_| \_| \__,_| \__|  \___/ |_|
+"@ | Write-Host
+  Write-Host ""
+  Write-Host "      [ Universal Android Privacy Tool ] v2.0"
+  Write-Host "            Made by gpsn0w & Claude"
+  Write-Host "                Keep Privacy First"
+  Write-Host "  ============================================================"
 }
 
 # --- package lists ---------------------------------------------------------
@@ -83,14 +90,58 @@ $DialerPkg = 'io.github.securephoneapps.securedialer'
 $DialerApkUrl = if ($env:DIALER_APK_URL) { $env:DIALER_APK_URL } else { 'https://github.com/gpsn0w/android-privacy/releases/latest/download/SecureDialer-debug.apk' }
 
 # key, Name, package, source(play/fdroid), description
+# spec: direct:<url> | gh:<owner>/<repo>:<hint> | fdroid:<pkg>  (see Resolve-ApkUrl)
 $Apps = @(
-  @{ key='signal';  name='Signal';       pkg='org.thoughtcrime.securesms'; src='play';   desc='Encrypted chat & calls (SMS/WhatsApp replacement)' },
-  @{ key='rethink'; name='RethinkDNS';   pkg='com.celzero.bravedns';       src='play';   desc='No-root firewall + encrypted DNS, per-app block' },
-  @{ key='shelter'; name='Shelter';      pkg='net.typeblog.shelter';       src='fdroid'; desc='Work-profile sandbox for snoopy apps (no ADB)' },
-  @{ key='island';  name='Island';       pkg='com.oasisfeng.island';       src='play';   desc='App isolation / freeze (Insular is the F-Droid build)' },
-  @{ key='maps';    name='Organic Maps'; pkg='app.organicmaps';            src='play';   desc='Offline maps (Google Maps replacement)' },
-  @{ key='aegis';   name='Aegis';        pkg='com.beemdevelopment.aegis';  src='play';   desc='2FA authenticator (Google Authenticator replacement)' }
+  @{ key='signal';  name='Signal';       pkg='org.thoughtcrime.securesms';     spec='direct:https://updates.signal.org/android/latest.apk'; desc='Encrypted chat & calls (SMS/WhatsApp replacement)' },
+  @{ key='rethink'; name='RethinkDNS';   pkg='com.celzero.bravedns';           spec='gh:celzero/rethink-app:universal'; desc='No-root firewall + encrypted DNS, per-app block' },
+  @{ key='shelter'; name='Shelter';      pkg='net.typeblog.shelter';           spec='fdroid:net.typeblog.shelter'; desc='Work-profile sandbox for snoopy apps (no ADB)' },
+  @{ key='island';  name='Island';       pkg='com.oasisfeng.island.fdroid';    spec='fdroid:com.oasisfeng.island.fdroid'; desc='App isolation / freeze (Insular, the F-Droid build)' },
+  @{ key='maps';    name='Organic Maps'; pkg='app.organicmaps';                spec='gh:organicmaps/organicmaps:web'; desc='Offline maps (Google Maps replacement)' },
+  @{ key='aegis';   name='Aegis';        pkg='com.beemdevelopment.aegis';      spec='gh:beemdevelopment/Aegis:'; desc='2FA authenticator (Google Authenticator replacement)' }
 )
+
+function Spec-Label ($spec) {
+  switch -Wildcard ($spec) {
+    'direct:*' { 'official' }
+    'gh:*'     { 'github' }
+    'fdroid:*' { 'f-droid' }
+    default    { '?' }
+  }
+}
+
+function Resolve-ApkUrl ($spec) {
+  if ($spec -like 'direct:*') {
+    return $spec.Substring(7)
+  }
+  elseif ($spec -like 'gh:*') {
+    $rest = $spec.Substring(3)
+    $repo = $rest.Split(':')[0]
+    $hint = ''
+    if ($rest -match ':') { $hint = $rest.Substring($repo.Length + 1) }
+    try {
+      $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent'='droidnator'; 'Accept'='application/vnd.github+json' }
+    } catch { return $null }
+    $apks = @($rel.assets | Where-Object { $_.name -like '*.apk' } | ForEach-Object { $_.browser_download_url })
+    if ($apks.Count -eq 0) { return $null }
+    if ($hint) {
+      $hit = $apks | Where-Object { $_ -match [regex]::Escape($hint) } | Select-Object -First 1
+      if ($hit) { return $hit }
+    }
+    $hit = $apks | Where-Object { $_ -match 'universal|all|web' } | Select-Object -First 1
+    if ($hit) { return $hit }
+    return $apks[0]
+  }
+  elseif ($spec -like 'fdroid:*') {
+    $pkg = $spec.Substring(7)
+    try {
+      $html = Invoke-WebRequest -UseBasicParsing -Uri "https://f-droid.org/en/packages/$pkg/"
+    } catch { return $null }
+    $m = [regex]::Match($html.Content, '/repo/[^"]+\.apk')
+    if ($m.Success) { return "https://f-droid.org$($m.Value)" }
+    return $null
+  }
+  return $null
+}
 
 # --- adb helpers -----------------------------------------------------------
 function Die ($m){ Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
@@ -316,12 +367,36 @@ function Cmd-InstallApp ($key) {
   if (-not $key) { Die "Usage: install-app <name>" }
   $a = $Apps | Where-Object { $_.key -eq $key } | Select-Object -First 1
   if (-not $a) { Die "Unknown app '$key'. Run 'apps' for the list." }
-  $url = if ($a.src -eq 'play') { "market://details?id=$($a.pkg)" } else { "https://f-droid.org/packages/$($a.pkg)/" }
-  Head "Opening $($a.name) on the phone"
+
+  Head "Installing $($a.name)"
   OK $a.desc
-  & $ADB shell am start -a android.intent.action.VIEW -d $url 2>$null | Out-Null
-  OK "store page opened — tap Install on the device"
-  if ($a.src -eq 'fdroid') { Warn "Needs the F-Droid app installed first (get it from f-droid.org)." }
+  OK "source: $(Spec-Label $a.spec)"
+
+  Write-Host "  resolving latest APK..."
+  $url = Resolve-ApkUrl $a.spec
+  if (-not $url) { Die "Couldn't find a download URL for $($a.name) (source may have changed, or GitHub rate-limited you — try again later)." }
+  OK "found: $url"
+
+  $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "droidnator-$($a.pkg).apk"
+  try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tmp }
+  catch { Die "Download failed for $($a.name)." }
+
+  Write-Host "  installing on the device..."
+  & $ADB install -r -g $tmp 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) {
+    OK "$($a.name) installed"
+  } else {
+    & $ADB install -r $tmp 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+      OK "$($a.name) installed (grant its permissions in Settings)"
+    } else {
+      Bad "adb install failed"
+      Write-Host "  the APK is here, try manually: $tmp" -ForegroundColor DarkGray
+      Remove-Item -Force $tmp -ErrorAction SilentlyContinue
+      return
+    }
+  }
+  Remove-Item -Force $tmp -ErrorAction SilentlyContinue
 }
 
 # --- menus -----------------------------------------------------------------
@@ -409,12 +484,12 @@ function Menu-Harden {
 
 function Menu-Apps {
   while ($true) {
-    Head "Privacy apps — opens the store page ON the phone"
+    Head "Privacy apps — downloads & installs the latest APK via ADB"
     for ($i=0; $i -lt $Apps.Count; $i++) {
       $a = $Apps[$i]
       Write-Host ("  {0}  " -f ($i+1)) -ForegroundColor Cyan -NoNewline
       Write-Host ("{0,-13} " -f $a.name) -NoNewline
-      Write-Host ("{0} ({1})" -f $a.desc, $a.src) -ForegroundColor DarkGray
+      Write-Host ("{0} ({1})" -f $a.desc, (Spec-Label $a.spec)) -ForegroundColor DarkGray
     }
     MItem 0 "Back"
     $sel = Read-Host "`nselect"

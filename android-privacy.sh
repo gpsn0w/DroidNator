@@ -38,7 +38,7 @@
 #   --- privacy apps ---
 #   ./android-privacy.sh install-dialer [apk]  # install the Secure Dialer fork
 #   ./android-privacy.sh apps                  # list recommended privacy apps
-#   ./android-privacy.sh install-app <name>    # open its store page ON the phone
+#   ./android-privacy.sh install-app <name>    # download latest APK & adb-install
 #         names: signal rethink shelter island maps aegis
 #
 #   Categories: google  oem  social  all   (default: all)
@@ -73,14 +73,21 @@ warn() { printf '%s! %s%s\n'    "$C_YEL" "$*" "$C_RST"; }
 head() { printf '\n%s%s▸ %s%s\n' "$C_B" "$C_CYN" "$*" "$C_RST"; }
 
 banner() {
-  printf '%s%s' "$C_MAG" "$C_B"
+  printf '%s' "$C_B"
   cat <<'EOF'
-  ╔═══════════════════════════════════╗
-  ║   A N D R O I D   P R I V A C Y   ║
-  ║   no-root · adb · debloat+harden  ║
-  ╚═══════════════════════════════════╝
+
+   ____                _      _  _   _         _
+  |  _ \  _ __   ___  (_)  __| || \ | |  __ _ | |_    ___   _ __
+  | | | || '__| / _ \ | | / _` ||  \| | / _` || __|  / _ \ | '__|
+  | |_| || |   | (_) || || (_| || |\  || (_| || |_  | (_) || |
+  |____/ |_|    \___/ |_| \__,_||_| \_| \__,_| \__|  \___/ |_|
 EOF
   printf '%s' "$C_RST"
+  printf '\n'
+  printf '%s      [ Universal Android Privacy Tool ] v2.0%s\n'  "$C_B" "$C_RST"
+  printf '                  Made by gpsn0w & Claude\n'
+  printf '                      Keep Privacy First\n'
+  printf '  ============================================================\n'
 }
 
 # ---------------------------------------------------------------------------
@@ -488,18 +495,69 @@ cmd_install_dialer() {
 # Recommended privacy apps. Each entry: key | Pretty name | package | source.
 # source = play   -> opens Play Store listing (Google kept working)
 #          fdroid -> opens the F-Droid page (app is FOSS / Play-absent)
+# meta: Name|package|download-spec|description
+#   download-spec:
+#     direct:<url>              a fixed official APK URL (always latest)
+#     gh:<owner>/<repo>:<hint>  newest GitHub release; prefer asset whose name
+#                               contains <hint> (e.g. universal), else first .apk
+#     fdroid:<pkg>             latest APK straight off the F-Droid repo page
 app_meta() {
   case "$1" in
-    signal)  echo "Signal|org.thoughtcrime.securesms|play|Encrypted chat & calls (SMS/WhatsApp replacement)" ;;
-    rethink) echo "RethinkDNS|com.celzero.bravedns|play|No-root firewall + encrypted DNS, per-app internet block" ;;
-    shelter) echo "Shelter|net.typeblog.shelter|fdroid|Work-profile sandbox for snoopy apps (no ADB)" ;;
-    island)  echo "Island|com.oasisfeng.island|play|App isolation / freeze (Insular is the F-Droid build)" ;;
-    maps)    echo "Organic Maps|app.organicmaps|play|Offline maps (Google Maps replacement)" ;;
-    aegis)   echo "Aegis|com.beemdevelopment.aegis|play|2FA authenticator (Google Authenticator replacement)" ;;
+    signal)  echo "Signal|org.thoughtcrime.securesms|direct:https://updates.signal.org/android/latest.apk|Encrypted chat & calls (SMS/WhatsApp replacement)" ;;
+    rethink) echo "RethinkDNS|com.celzero.bravedns|gh:celzero/rethink-app:universal|No-root firewall + encrypted DNS, per-app internet block" ;;
+    shelter) echo "Shelter|net.typeblog.shelter|fdroid:net.typeblog.shelter|Work-profile sandbox for snoopy apps (no ADB)" ;;
+    island)  echo "Island|com.oasisfeng.island.fdroid|fdroid:com.oasisfeng.island.fdroid|App isolation / freeze (Insular, the F-Droid build)" ;;
+    maps)    echo "Organic Maps|app.organicmaps|gh:organicmaps/organicmaps:web|Offline maps (Google Maps replacement)" ;;
+    aegis)   echo "Aegis|com.beemdevelopment.aegis|gh:beemdevelopment/Aegis:|2FA authenticator (Google Authenticator replacement)" ;;
     *)       return 1 ;;
   esac
 }
 APP_KEYS="signal rethink shelter island maps aegis"
+
+# human label for a download-spec (for the `apps` listing)
+spec_label() {
+  case "$1" in
+    direct:*) echo "official" ;;
+    gh:*)     echo "github" ;;
+    fdroid:*) echo "f-droid" ;;
+    *)        echo "?" ;;
+  esac
+}
+
+# resolve a download-spec to a concrete .apk URL (echo URL, or return 1)
+resolve_apk_url() {
+  local spec="$1"
+  case "$spec" in
+    direct:*)
+      echo "${spec#direct:}" ;;
+    gh:*)
+      local rest="${spec#gh:}" repo hint
+      repo="${rest%%:*}"; hint="${rest#*:}"
+      [ "$hint" = "$rest" ] && hint=""
+      local api="https://api.github.com/repos/$repo/releases/latest"
+      local urls
+      urls="$(curl -fsSL -H 'Accept: application/vnd.github+json' "$api" 2>/dev/null \
+                | grep -oE '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]+\.apk"' \
+                | sed -E 's/.*"(https:[^"]+)".*/\1/')" || return 1
+      [ -n "$urls" ] || return 1
+      local hit=""
+      if [ -n "$hint" ]; then
+        hit="$(printf '%s\n' "$urls" | grep -i -- "$hint" | sed -n 1p)"
+      fi
+      # fall back: prefer an arch-independent build over a split one
+      [ -n "$hit" ] || hit="$(printf '%s\n' "$urls" | grep -iE 'universal|all|web' | sed -n 1p)"
+      [ -n "$hit" ] || hit="$(printf '%s\n' "$urls" | sed -n 1p)"
+      [ -n "$hit" ] || return 1
+      echo "$hit" ;;
+    fdroid:*)
+      local pkg="${spec#fdroid:}" path
+      path="$(curl -fsSL "https://f-droid.org/en/packages/$pkg/" 2>/dev/null \
+                | grep -oE '/repo/[^"]+\.apk' | sed -n 1p)" || return 1
+      [ -n "$path" ] || return 1
+      echo "https://f-droid.org$path" ;;
+    *) return 1 ;;
+  esac
+}
 
 cmd_apps() {
   head "Recommended privacy apps"
@@ -510,7 +568,7 @@ cmd_apps() {
     meta="$(app_meta "$k")"
     name="${meta%%|*}"; meta="${meta#*|}"
     pkg="${meta%%|*}";  meta="${meta#*|}"
-    src="${meta%%|*}";  desc="${meta#*|}"
+    src="$(spec_label "${meta%%|*}")";  desc="${meta#*|}"
     mark=""
     [ -n "$present" ] && grep -qx "$pkg" <<<"$present" && mark=" ${C_GRN}[installed]${C_RST}"
     printf '  %s%-9s%s %s%s%s%b\n' "$C_B$C_CYN" "$k" "$C_RST" "$C_B" "$name" "$C_RST" "$mark"
@@ -524,28 +582,39 @@ cmd_install_app() {
   need_adb
   [ $# -ge 1 ] || die "Usage: install-app <name>. Run 'apps' to see the list."
   local meta; meta="$(app_meta "$1")" || die "Unknown app '$1'. Run 'apps' for the list."
-  local name pkg src desc
+  local name pkg spec desc
   name="${meta%%|*}"; meta="${meta#*|}"
   pkg="${meta%%|*}";  meta="${meta#*|}"
-  src="${meta%%|*}";  desc="${meta#*|}"
+  spec="${meta%%|*}";  desc="${meta#*|}"
 
-  local url
-  case "$src" in
-    play)   url="market://details?id=$pkg" ;;
-    fdroid) url="https://f-droid.org/packages/$pkg/" ;;
-    *)      die "bad source for $1" ;;
-  esac
+  command -v curl >/dev/null 2>&1 || die "curl is required to download APKs."
 
-  head "Opening $name on the phone"
+  head "Installing $name"
   ok "${C_DIM}$desc${C_RST}"
-  if $ADB shell am start -a android.intent.action.VIEW -d "$url" >/dev/null 2>&1; then
-    ok "store page opened — tap ${C_B}Install${C_RST} on the device"
-  else
-    bad "couldn't open it automatically"
-    printf '  open this on the phone: %s%s%s\n' "$C_B" "$url" "$C_RST"
+  ok "source: ${C_DIM}$(spec_label "$spec")${C_RST}"
+
+  printf '  resolving latest APK…\n'
+  local url; url="$(resolve_apk_url "$spec")" || die "Couldn't find a download URL for $name (source may have changed, or GitHub rate-limited you — try again later)."
+  ok "found: ${C_DIM}$url${C_RST}"
+
+  local tmp="${TMPDIR:-/tmp}/droidnator-$pkg.apk"
+  if ! curl -fL# -o "$tmp" "$url"; then
+    rm -f "$tmp"
+    die "Download failed for $name."
   fi
-  [ "$src" = "fdroid" ] && \
-    warn "Needs the F-Droid app installed first (install-app is not available for it; get F-Droid from f-droid.org)."
+
+  printf '  installing on the device…\n'
+  if $ADB install -r -g "$tmp" >/dev/null 2>&1; then
+    ok "$name installed ✓"
+  elif $ADB install -r "$tmp" >/dev/null 2>&1; then
+    ok "$name installed ✓ (grant its permissions in Settings)"
+  else
+    bad "adb install failed"
+    printf '  the APK is here, try manually: %s%s%s\n' "$C_B" "$tmp" "$C_RST"
+    rm -f "$tmp"
+    return 1
+  fi
+  rm -f "$tmp"
 }
 
 # ---------------------------------------------------------------------------
@@ -635,12 +704,12 @@ menu_harden() {
 
 menu_apps() {
   while :; do
-    head "Privacy apps — opens the store page ON the phone"
+    head "Privacy apps — downloads & installs the latest APK via ADB"
     local i=1 k meta name desc src
     for k in $APP_KEYS; do
       meta="$(app_meta "$k")"
       name="${meta%%|*}"; meta="${meta#*|}"
-      meta="${meta#*|}"; src="${meta%%|*}"; desc="${meta#*|}"
+      meta="${meta#*|}"; src="$(spec_label "${meta%%|*}")"; desc="${meta#*|}"
       printf '  %s%s%s  %-13s %s%s%s %s(%s)%s\n' \
         "$C_B$C_CYN" "$i" "$C_RST" "$name" "$C_DIM" "$desc" "$C_RST" "$C_DIM" "$src" "$C_RST"
       i=$((i+1))
