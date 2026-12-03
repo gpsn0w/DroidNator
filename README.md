@@ -32,7 +32,7 @@ toolkit and opens an **interactive menu**.
 
 ## Manual use
 
-Clone or download, then:
+Download, then:
 
 ```bash
 # Mac / Linux
@@ -106,4 +106,10 @@ dialer); on stock Android it records your microphone only.
 
 ## License
 
-MIT © 2026 Gabriel Zhechev ([gpsn0w](https://github.com/gpsn0w)). See [LICENSE](LICENSE).
+**Proprietary — Copyright © 2026 Gabriel Zhechev ([gpsn0w](https://github.com/gpsn0w)).
+All Rights Reserved.** You may view the source and run it unmodified for your own
+personal use. Copying, modifying, redistributing, or passing it off as your own is
+**prohibited** without written permission. See [LICENSE](LICENSE).
+
+> The repository is public only so the installers can fetch the scripts. Public
+> visibility does **not** make the code free to reuse — the license above still applies.

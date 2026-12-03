@@ -2,6 +2,8 @@
 # Android Privacy — one-line installer for Mac/Linux
 #   bash <(curl -fsSL https://raw.githubusercontent.com/gpsn0w/android-privacy/main/install.sh)
 #
+# (c) 2026 Gabriel Zhechev (gpsn0w). All Rights Reserved. See LICENSE.
+#
 # Checks for ADB (offers to install it), then downloads the toolkit and runs it.
 # No root. Keeps Google Play Services working.
 

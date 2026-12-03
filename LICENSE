@@ -1,21 +1,36 @@
-MIT License
+Android Privacy — Proprietary License
+Copyright (c) 2026 Gabriel Zhechev ("gpsn0w"). All Rights Reserved.
 
-Copyright (c) 2026 Gabriel Zhechev (gpsn0w)
+This software and all associated files, source code, scripts, and
+documentation (the "Software") are the exclusive property of the copyright
+holder and are protected by copyright law and international treaties.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+PERMITTED
+  - You may view the source code and run the Software, unmodified, on your
+    own devices for your own personal, non-commercial use.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+PROHIBITED without the prior written permission of the copyright holder
+  - Copying, reproducing, or republishing the Software or any part of it;
+  - Modifying, adapting, translating, or creating derivative works;
+  - Redistributing, sublicensing, selling, renting, or otherwise making the
+    Software available to any third party, in whole or in part;
+  - Removing or altering this notice or any copyright, attribution, or
+    author identification in the Software;
+  - Passing the Software off as your own, or claiming authorship of it.
+
+No license or right is granted by implication, estoppel, or otherwise except
+as expressly stated above. All rights not expressly granted are reserved.
+
+Viewing or forking this repository on GitHub, as permitted by GitHub's Terms
+of Service, does not grant any of the rights withheld above.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+
+For permissions beyond the scope of this license, contact the author via
+https://github.com/gpsn0w

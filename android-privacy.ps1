@@ -1,6 +1,10 @@
 <#
   android-privacy.ps1 — universal, no-root Android debloat & privacy hardening
   ---------------------------------------------------------------------------
+  (c) 2026 Gabriel Zhechev (gpsn0w) — https://github.com/gpsn0w/android-privacy
+  All Rights Reserved. Unauthorized copying, modification, or redistribution
+  of this file, in whole or in part, is strictly prohibited. See LICENSE.
+  ---------------------------------------------------------------------------
   Windows (PowerShell) port of android-privacy.sh.
   Works on ANY phone over ADB (USB), no root, no unlocked bootloader.
   KEEPS Google Play Services / Play Store / Pay / notifications working.
