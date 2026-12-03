@@ -72,6 +72,110 @@ bad()  { printf '  %s✗%s %s\n'  "$C_RED" "$C_RST" "$*"; }
 warn() { printf '%s! %s%s\n'    "$C_YEL" "$*" "$C_RST"; }
 head() { printf '\n%s%s▸ %s%s\n' "$C_B" "$C_CYN" "$*" "$C_RST"; }
 
+# ---------------------------------------------------------------------------
+# LANGUAGE / ЕЗИК  (en = default, bg = Български)
+# ---------------------------------------------------------------------------
+DN_LANG="${DN_LANG:-en}"
+
+pick_language() {
+  clear 2>/dev/null || true
+  banner
+  printf '\n  %sSelect language / Избери език:%s\n' "$C_B" "$C_RST"
+  printf '    %s1%s  English (default)\n' "$C_B$C_CYN" "$C_RST"
+  printf '    %s2%s  Български\n'          "$C_B$C_CYN" "$C_RST"
+  printf '\n  %s>%s ' "$C_B" "$C_RST"; read -r _l || true
+  case "$_l" in 2|bg|BG|Bg) DN_LANG=bg ;; *) DN_LANG=en ;; esac
+}
+
+# t <key> -> localized string for the current DN_LANG
+t() {
+  if [ "$DN_LANG" = "bg" ]; then
+    case "$1" in
+      m_check)     echo "Провери устройството" ;;
+      m_backup)    echo "Архивирай списъка с пакети" ;;
+      m_debloat)   echo "Разчистване (премахни bloat)" ;;
+      m_dns)       echo "Частен DNS" ;;
+      m_harden)    echo "Заключи приложение" ;;
+      m_telemetry) echo "Телеметрия ИЗКЛ. (цялата система)" ;;
+      m_apps)      echo "Privacy приложения (инсталирай)" ;;
+      m_dialer)    echo "Инсталирай Secure Dialer" ;;
+      m_sandbox)   echo "Sandbox ръководство" ;;
+      m_restore)   echo "Възстанови / върни" ;;
+      m_exit)      echo "Изход" ;;
+      select)      echo "избери:" ;;
+      back)        echo "Назад" ;;
+      enter_cont)  echo "натисни Enter за да продължиш…" ;;
+      bye)         echo "чао." ;;
+      nodev)       echo "няма устройство — свържи USB, включи USB debugging, разреши" ;;
+      db_title)    echo "Разчистване (обратимо · Google остава работещ)" ;;
+      db_list)     echo "Покажи какво би се премахнало (всичко)" ;;
+      db_google)   echo "Премахни Google добавки (Maps/YT/Photos…)" ;;
+      db_oem)      echo "Премахни OEM bloat (Samsung/Xiaomi/…)" ;;
+      db_social)   echo "Премахни социални (FB/IG/TikTok…)" ;;
+      db_all)      echo "Премахни ВСИЧКО по-горе" ;;
+      dns_title)   echo "Частен DNS (DoT, криптиран)" ;;
+      dns_custom)  echo "Собствен адрес…" ;;
+      dns_off)     echo "Изключи (автоматично)" ;;
+      dns_hostname) echo "адрес: " ;;
+      h_ask_title) echo "Заключи едно приложение" ;;
+      h_pkg_prompt) echo "име на пакет (напр. com.facebook.katana): " ;;
+      h_title)     echo "Заключване на" ;;
+      h_revoke)    echo "Отнеми локация/камера/микрофон/контакти/SMS…" ;;
+      h_bg)        echo "Спри фонова работа + мрежа" ;;
+      h_sensors)   echo "Откажи сензори/клипборд/overlay/автостарт" ;;
+      h_perms)     echo "Покажи дадените разрешения" ;;
+      apps_title)  echo "Privacy приложения — тегли и инсталира най-новия APK през ADB" ;;
+      r_title)     echo "Възстановяване (върни debloat)" ;;
+      r_one)       echo "Възстанови ЕДИН пакет по име" ;;
+      r_all)       echo "Възстанови ВСИЧКО от последния backup" ;;
+      r_pkg_prompt) echo "пакет: " ;;
+      *)           echo "$1" ;;
+    esac
+  else
+    case "$1" in
+      m_check)     echo "Check device" ;;
+      m_backup)    echo "Backup package list" ;;
+      m_debloat)   echo "Debloat  (remove bloat)" ;;
+      m_dns)       echo "Private DNS" ;;
+      m_harden)    echo "Harden an app" ;;
+      m_telemetry) echo "Telemetry OFF (OS-wide)" ;;
+      m_apps)      echo "Privacy apps (install)" ;;
+      m_dialer)    echo "Install Secure Dialer" ;;
+      m_sandbox)   echo "Sandbox guide" ;;
+      m_restore)   echo "Restore / undo" ;;
+      m_exit)      echo "Exit" ;;
+      select)      echo "select:" ;;
+      back)        echo "Back" ;;
+      enter_cont)  echo "press Enter to continue…" ;;
+      bye)         echo "bye." ;;
+      nodev)       echo "no device — connect USB, enable USB debugging, authorize" ;;
+      db_title)    echo "Debloat (reversible · keeps Google working)" ;;
+      db_list)     echo "List what would be removed (all)" ;;
+      db_google)   echo "Remove Google extras (Maps/YT/Photos…)" ;;
+      db_oem)      echo "Remove OEM bloat (Samsung/Xiaomi/…)" ;;
+      db_social)   echo "Remove social (FB/IG/TikTok…)" ;;
+      db_all)      echo "Remove EVERYTHING above" ;;
+      dns_title)   echo "Private DNS (DoT, encrypted)" ;;
+      dns_custom)  echo "Custom hostname…" ;;
+      dns_off)     echo "Turn OFF (automatic)" ;;
+      dns_hostname) echo "hostname: " ;;
+      h_ask_title) echo "Harden a single app" ;;
+      h_pkg_prompt) echo "package name (e.g. com.facebook.katana): " ;;
+      h_title)     echo "Harden" ;;
+      h_revoke)    echo "Revoke location/cam/mic/contacts/SMS…" ;;
+      h_bg)        echo "Block background run + network" ;;
+      h_sensors)   echo "Deny sensors/clipboard/overlay/autostart" ;;
+      h_perms)     echo "Show its granted permissions" ;;
+      apps_title)  echo "Privacy apps — downloads & installs the latest APK via ADB" ;;
+      r_title)     echo "Restore (undo debloat)" ;;
+      r_one)       echo "Restore ONE package by name" ;;
+      r_all)       echo "Restore EVERYTHING from last backup" ;;
+      r_pkg_prompt) echo "package: " ;;
+      *)           echo "$1" ;;
+    esac
+  fi
+}
+
 banner() {
   printf '%s' "$C_B"
   cat <<'EOF'
@@ -620,7 +724,7 @@ cmd_install_app() {
 # ---------------------------------------------------------------------------
 # INTERACTIVE MENU  (run the script with no arguments)
 # ---------------------------------------------------------------------------
-pause() { printf '\n%spress Enter to continue…%s' "$C_DIM" "$C_RST"; read -r _ || true; }
+pause() { printf '\n%s%s%s' "$C_DIM" "$(t enter_cont)" "$C_RST"; read -r _ || true; }
 
 device_line() {
   if command -v "$ADB" >/dev/null 2>&1 && \
@@ -631,20 +735,20 @@ device_line() {
       "$($ADB shell getprop ro.build.version.release | tr -d '\r')" \
       "$($ADB shell settings get global private_dns_mode | tr -d '\r')"
   else
-    printf '  %s●%s no device — connect USB, enable USB debugging, authorize\n' "$C_RED" "$C_RST"
+    printf '  %s●%s %s\n' "$C_RED" "$C_RST" "$(t nodev)"
   fi
 }
 
 menu_debloat() {
   while :; do
-    head "Debloat (reversible · keeps Google working)"
-    printf '  %s1%s  List what would be removed (all)\n'  "$C_B$C_CYN" "$C_RST"
-    printf '  %s2%s  Remove Google extras (Maps/YT/Photos…)\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s3%s  Remove OEM bloat (Samsung/Xiaomi/…)\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s4%s  Remove social (FB/IG/TikTok…)\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s5%s  Remove EVERYTHING above\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s0%s  Back\n' "$C_B$C_CYN" "$C_RST"
-    printf '\n%sselect:%s ' "$C_B" "$C_RST"; read -r a || return
+    head "$(t db_title)"
+    printf '  %s1%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t db_list)"
+    printf '  %s2%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t db_google)"
+    printf '  %s3%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t db_oem)"
+    printf '  %s4%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t db_social)"
+    printf '  %s5%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t db_all)"
+    printf '  %s0%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t back)"
+    printf '\n%s%s%s ' "$C_B" "$(t select)" "$C_RST"; read -r a || return
     case "$a" in
       1) cmd_list all; pause ;;
       2) cmd_debloat google; pause ;;
@@ -659,19 +763,19 @@ menu_debloat() {
 
 menu_dns() {
   while :; do
-    head "Private DNS (DoT, encrypted)"
+    head "$(t dns_title)"
     printf '  %s1%s  AdGuard   (dns.adguard.com)\n' "$C_B$C_CYN" "$C_RST"
     printf '  %s2%s  Cloudflare(one.one.one.one)\n' "$C_B$C_CYN" "$C_RST"
     printf '  %s3%s  Quad9     (dns.quad9.net)\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s4%s  Custom hostname…\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s5%s  Turn OFF (automatic)\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s0%s  Back\n' "$C_B$C_CYN" "$C_RST"
-    printf '\n%sselect:%s ' "$C_B" "$C_RST"; read -r a || return
+    printf '  %s4%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t dns_custom)"
+    printf '  %s5%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t dns_off)"
+    printf '  %s0%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t back)"
+    printf '\n%s%s%s ' "$C_B" "$(t select)" "$C_RST"; read -r a || return
     case "$a" in
       1) cmd_dns dns.adguard.com; pause ;;
       2) cmd_dns one.one.one.one; pause ;;
       3) cmd_dns dns.quad9.net; pause ;;
-      4) printf '  hostname: '; read -r h; [ -n "$h" ] && cmd_dns "$h"; pause ;;
+      4) printf '  %s' "$(t dns_hostname)"; read -r h; [ -n "$h" ] && cmd_dns "$h"; pause ;;
       5) cmd_dns_off; pause ;;
       0|"") return ;;
       *) warn "?" ;;
@@ -680,17 +784,17 @@ menu_dns() {
 }
 
 menu_harden() {
-  head "Harden a single app"
-  printf '  package name (e.g. com.facebook.katana): '; read -r p || return
+  head "$(t h_ask_title)"
+  printf '  %s' "$(t h_pkg_prompt)"; read -r p || return
   [ -n "$p" ] || return
   while :; do
-    head "Harden $p"
-    printf '  %s1%s  Revoke location/cam/mic/contacts/SMS…\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s2%s  Block background run + network\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s3%s  Deny sensors/clipboard/overlay/autostart\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s4%s  Show its granted permissions\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s0%s  Back\n' "$C_B$C_CYN" "$C_RST"
-    printf '\n%sselect:%s ' "$C_B" "$C_RST"; read -r a || return
+    head "$(t h_title) $p"
+    printf '  %s1%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t h_revoke)"
+    printf '  %s2%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t h_bg)"
+    printf '  %s3%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t h_sensors)"
+    printf '  %s4%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t h_perms)"
+    printf '  %s0%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t back)"
+    printf '\n%s%s%s ' "$C_B" "$(t select)" "$C_RST"; read -r a || return
     case "$a" in
       1) cmd_harden "$p"; pause ;;
       2) cmd_restrict_bg "$p"; pause ;;
@@ -704,7 +808,7 @@ menu_harden() {
 
 menu_apps() {
   while :; do
-    head "Privacy apps — downloads & installs the latest APK via ADB"
+    head "$(t apps_title)"
     local i=1 k meta name desc src
     for k in $APP_KEYS; do
       meta="$(app_meta "$k")"
@@ -714,8 +818,8 @@ menu_apps() {
         "$C_B$C_CYN" "$i" "$C_RST" "$name" "$C_DIM" "$desc" "$C_RST" "$C_DIM" "$src" "$C_RST"
       i=$((i+1))
     done
-    printf '  %s0%s  Back\n' "$C_B$C_CYN" "$C_RST"
-    printf '\n%sselect:%s ' "$C_B" "$C_RST"; read -r a || return
+    printf '  %s0%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t back)"
+    printf '\n%s%s%s ' "$C_B" "$(t select)" "$C_RST"; read -r a || return
     case "$a" in
       0|"") return ;;
       *)
@@ -731,13 +835,13 @@ menu_apps() {
 
 menu_restore() {
   while :; do
-    head "Restore (undo debloat)"
-    printf '  %s1%s  Restore ONE package by name\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s2%s  Restore EVERYTHING from last backup\n' "$C_B$C_CYN" "$C_RST"
-    printf '  %s0%s  Back\n' "$C_B$C_CYN" "$C_RST"
-    printf '\n%sselect:%s ' "$C_B" "$C_RST"; read -r a || return
+    head "$(t r_title)"
+    printf '  %s1%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t r_one)"
+    printf '  %s2%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t r_all)"
+    printf '  %s0%s  %s\n' "$C_B$C_CYN" "$C_RST" "$(t back)"
+    printf '\n%s%s%s ' "$C_B" "$(t select)" "$C_RST"; read -r a || return
     case "$a" in
-      1) printf '  package: '; read -r p; [ -n "$p" ] && cmd_restore "$p"; pause ;;
+      1) printf '  %s' "$(t r_pkg_prompt)"; read -r p; [ -n "$p" ] && cmd_restore "$p"; pause ;;
       2) cmd_restore_all; pause ;;
       0|"") return ;;
       *) warn "?" ;;
@@ -746,23 +850,24 @@ menu_restore() {
 }
 
 menu_main() {
+  pick_language
   while :; do
     clear 2>/dev/null || true
     banner
     device_line
     printf '\n'
-    printf '  %s1%s  Check device\n'            "$C_B$C_CYN" "$C_RST"
-    printf '  %s2%s  Backup package list\n'      "$C_B$C_CYN" "$C_RST"
-    printf '  %s3%s  Debloat  (remove bloat)\n'  "$C_B$C_CYN" "$C_RST"
-    printf '  %s4%s  Private DNS\n'              "$C_B$C_CYN" "$C_RST"
-    printf '  %s5%s  Harden an app\n'            "$C_B$C_CYN" "$C_RST"
-    printf '  %s6%s  Telemetry OFF (OS-wide)\n'  "$C_B$C_CYN" "$C_RST"
-    printf '  %s7%s  Privacy apps (install)\n'   "$C_B$C_CYN" "$C_RST"
-    printf '  %s8%s  Install Secure Dialer\n'    "$C_B$C_CYN" "$C_RST"
-    printf '  %s9%s  Sandbox guide\n'            "$C_B$C_CYN" "$C_RST"
-    printf '  %sr%s  Restore / undo\n'           "$C_B$C_CYN" "$C_RST"
-    printf '  %s0%s  Exit\n'                     "$C_B$C_CYN" "$C_RST"
-    printf '\n%sselect:%s ' "$C_B" "$C_RST"; read -r a || break
+    printf '  %s1%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_check)"
+    printf '  %s2%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_backup)"
+    printf '  %s3%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_debloat)"
+    printf '  %s4%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_dns)"
+    printf '  %s5%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_harden)"
+    printf '  %s6%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_telemetry)"
+    printf '  %s7%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_apps)"
+    printf '  %s8%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_dialer)"
+    printf '  %s9%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_sandbox)"
+    printf '  %sr%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_restore)"
+    printf '  %s0%s  %s\n'  "$C_B$C_CYN" "$C_RST" "$(t m_exit)"
+    printf '\n%s%s%s ' "$C_B" "$(t select)" "$C_RST"; read -r a || break
     case "$a" in
       1) cmd_check; pause ;;
       2) cmd_backup; pause ;;
@@ -774,7 +879,8 @@ menu_main() {
       8) cmd_install_dialer; pause ;;
       9) cmd_sandbox_info; pause ;;
       r|R) menu_restore ;;
-      0|q|Q) printf '\n  bye.\n'; break ;;
+      0|q|Q) printf '\n  %s\n' "$(t bye)"; break ;;
+      l|L) pick_language ;;
       "") : ;;
       *) warn "?"; sleep 1 ;;
     esac

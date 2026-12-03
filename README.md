@@ -1,5 +1,7 @@
 # DroidNator
 
+🌐 **English** · [Български](README.bg.md)
+
 **Universal, no-root Android debloat & privacy hardening — over ADB.**
 Works on **any** phone (Samsung, Xiaomi, OnePlus, Pixel…), no root, no unlocked
 bootloader. **Keeps Google Play Services / Play Store / Pay / notifications working** —

@@ -400,7 +400,64 @@ function Cmd-InstallApp ($key) {
 }
 
 # --- menus -----------------------------------------------------------------
-function Pause-Key { Write-Host ""; Read-Host "press Enter to continue" | Out-Null }
+# --- language / език -------------------------------------------------------
+$script:Lang = if ($env:DN_LANG) { $env:DN_LANG } else { 'en' }
+
+$script:Strings = @{
+  en = @{
+    m_check='Check device'; m_backup='Backup package list'; m_debloat='Debloat  (remove bloat)';
+    m_dns='Private DNS'; m_harden='Harden an app'; m_telemetry='Telemetry OFF (OS-wide)';
+    m_apps='Privacy apps (install)'; m_dialer='Install Secure Dialer'; m_sandbox='Sandbox guide';
+    m_restore='Restore / undo'; m_exit='Exit'; select='select'; back='Back';
+    enter_cont='press Enter to continue'; bye='bye.';
+    nodev='no device — connect USB, enable USB debugging, authorize';
+    db_title='Debloat (reversible . keeps Google working)'; db_list='List what would be removed (all)';
+    db_google='Remove Google extras (Maps/YT/Photos...)'; db_oem='Remove OEM bloat (Samsung/Xiaomi/...)';
+    db_social='Remove social (FB/IG/TikTok...)'; db_all='Remove EVERYTHING above';
+    dns_title='Private DNS (DoT, encrypted)'; dns_custom='Custom hostname...'; dns_off='Turn OFF (automatic)';
+    dns_hostname='hostname'; h_pkg_prompt='package name (e.g. com.facebook.katana)'; h_title='Harden';
+    h_revoke='Revoke location/cam/mic/contacts/SMS...'; h_bg='Block background run'; h_sensors='Deny sensors/clipboard/overlay/autostart';
+    h_perms='Show its granted permissions'; apps_title='Privacy apps — downloads & installs the latest APK via ADB';
+    r_title='Restore (undo debloat)'; r_one='Restore ONE package by name'; r_all='Restore EVERYTHING from last backup';
+    r_pkg_prompt='package'
+  }
+  bg = @{
+    m_check='Провери устройството'; m_backup='Архивирай списъка с пакети'; m_debloat='Разчистване (премахни bloat)';
+    m_dns='Частен DNS'; m_harden='Заключи приложение'; m_telemetry='Телеметрия ИЗКЛ. (цялата система)';
+    m_apps='Privacy приложения (инсталирай)'; m_dialer='Инсталирай Secure Dialer'; m_sandbox='Sandbox ръководство';
+    m_restore='Възстанови / върни'; m_exit='Изход'; select='избери'; back='Назад';
+    enter_cont='натисни Enter за да продължиш'; bye='чао.';
+    nodev='няма устройство — свържи USB, включи USB debugging, разреши';
+    db_title='Разчистване (обратимо . Google остава работещ)'; db_list='Покажи какво би се премахнало (всичко)';
+    db_google='Премахни Google добавки (Maps/YT/Photos...)'; db_oem='Премахни OEM bloat (Samsung/Xiaomi/...)';
+    db_social='Премахни социални (FB/IG/TikTok...)'; db_all='Премахни ВСИЧКО по-горе';
+    dns_title='Частен DNS (DoT, криптиран)'; dns_custom='Собствен адрес...'; dns_off='Изключи (автоматично)';
+    dns_hostname='адрес'; h_pkg_prompt='име на пакет (напр. com.facebook.katana)'; h_title='Заключване на';
+    h_revoke='Отнеми локация/камера/микрофон/контакти/SMS...'; h_bg='Спри фонова работа'; h_sensors='Откажи сензори/клипборд/overlay/автостарт';
+    h_perms='Покажи дадените разрешения'; apps_title='Privacy приложения — тегли и инсталира най-новия APK през ADB';
+    r_title='Възстановяване (върни debloat)'; r_one='Възстанови ЕДИН пакет по име'; r_all='Възстанови ВСИЧКО от последния backup';
+    r_pkg_prompt='пакет'
+  }
+}
+
+function T ($k) {
+  $tbl = $script:Strings[$script:Lang]
+  if ($tbl -and $tbl.ContainsKey($k)) { return $tbl[$k] }
+  return $k
+}
+
+function Pick-Language {
+  Clear-Host
+  Banner
+  Write-Host ""
+  Write-Host "  Select language / Избери език:"
+  Write-Host "    1  " -ForegroundColor Cyan -NoNewline; Write-Host "English (default)"
+  Write-Host "    2  " -ForegroundColor Cyan -NoNewline; Write-Host "Български"
+  $c = Read-Host "`n  >"
+  if ($c -eq '2' -or $c -eq 'bg' -or $c -eq 'BG') { $script:Lang = 'bg' } else { $script:Lang = 'en' }
+}
+
+function Pause-Key { Write-Host ""; Read-Host (T 'enter_cont') | Out-Null }
 
 function Device-Line {
   if (Has-Device) {
@@ -412,7 +469,7 @@ function Device-Line {
     Write-Host "$v $m . Android $o . DNS: $d"
   } else {
     Write-Host "  * " -ForegroundColor Red -NoNewline
-    Write-Host "no device — connect USB, enable USB debugging, authorize"
+    Write-Host (T 'nodev')
   }
 }
 
@@ -420,14 +477,14 @@ function MItem ($k,$t){ Write-Host "  $k  " -ForegroundColor Cyan -NoNewline; Wr
 
 function Menu-Debloat {
   while ($true) {
-    Head "Debloat (reversible . keeps Google working)"
-    MItem 1 "List what would be removed (all)"
-    MItem 2 "Remove Google extras (Maps/YT/Photos...)"
-    MItem 3 "Remove OEM bloat (Samsung/Xiaomi/...)"
-    MItem 4 "Remove social (FB/IG/TikTok...)"
-    MItem 5 "Remove EVERYTHING above"
-    MItem 0 "Back"
-    switch (Read-Host "`nselect") {
+    Head (T 'db_title')
+    MItem 1 (T 'db_list')
+    MItem 2 (T 'db_google')
+    MItem 3 (T 'db_oem')
+    MItem 4 (T 'db_social')
+    MItem 5 (T 'db_all')
+    MItem 0 (T 'back')
+    switch (Read-Host "`n$(T 'select')") {
       '1' { Cmd-List all; Pause-Key }
       '2' { Cmd-Debloat google; Pause-Key }
       '3' { Cmd-Debloat oem; Pause-Key }
@@ -442,18 +499,18 @@ function Menu-Debloat {
 
 function Menu-Dns {
   while ($true) {
-    Head "Private DNS (DoT, encrypted)"
+    Head (T 'dns_title')
     MItem 1 "AdGuard    (dns.adguard.com)"
     MItem 2 "Cloudflare (one.one.one.one)"
     MItem 3 "Quad9      (dns.quad9.net)"
-    MItem 4 "Custom hostname..."
-    MItem 5 "Turn OFF (automatic)"
-    MItem 0 "Back"
-    switch (Read-Host "`nselect") {
+    MItem 4 (T 'dns_custom')
+    MItem 5 (T 'dns_off')
+    MItem 0 (T 'back')
+    switch (Read-Host "`n$(T 'select')") {
       '1' { Cmd-Dns 'dns.adguard.com'; Pause-Key }
       '2' { Cmd-Dns 'one.one.one.one'; Pause-Key }
       '3' { Cmd-Dns 'dns.quad9.net'; Pause-Key }
-      '4' { $h = Read-Host "hostname"; if ($h) { Cmd-Dns $h }; Pause-Key }
+      '4' { $h = Read-Host (T 'dns_hostname'); if ($h) { Cmd-Dns $h }; Pause-Key }
       '5' { Cmd-DnsOff; Pause-Key }
       '0' { return }; '' { return }
       default { Warn "?" }
@@ -462,16 +519,16 @@ function Menu-Dns {
 }
 
 function Menu-Harden {
-  $p = Read-Host "package name (e.g. com.facebook.katana)"
+  $p = Read-Host (T 'h_pkg_prompt')
   if (-not $p) { return }
   while ($true) {
-    Head "Harden $p"
-    MItem 1 "Revoke location/cam/mic/contacts/SMS..."
-    MItem 2 "Block background run"
-    MItem 3 "Deny sensors/clipboard/overlay/autostart"
-    MItem 4 "Show its granted permissions"
-    MItem 0 "Back"
-    switch (Read-Host "`nselect") {
+    Head ("{0} {1}" -f (T 'h_title'), $p)
+    MItem 1 (T 'h_revoke')
+    MItem 2 (T 'h_bg')
+    MItem 3 (T 'h_sensors')
+    MItem 4 (T 'h_perms')
+    MItem 0 (T 'back')
+    switch (Read-Host "`n$(T 'select')") {
       '1' { Cmd-Harden $p; Pause-Key }
       '2' { Cmd-RestrictBg $p; Pause-Key }
       '3' { Cmd-SensorsOff $p; Pause-Key }
@@ -484,15 +541,15 @@ function Menu-Harden {
 
 function Menu-Apps {
   while ($true) {
-    Head "Privacy apps — downloads & installs the latest APK via ADB"
+    Head (T 'apps_title')
     for ($i=0; $i -lt $Apps.Count; $i++) {
       $a = $Apps[$i]
       Write-Host ("  {0}  " -f ($i+1)) -ForegroundColor Cyan -NoNewline
       Write-Host ("{0,-13} " -f $a.name) -NoNewline
       Write-Host ("{0} ({1})" -f $a.desc, (Spec-Label $a.spec)) -ForegroundColor DarkGray
     }
-    MItem 0 "Back"
-    $sel = Read-Host "`nselect"
+    MItem 0 (T 'back')
+    $sel = Read-Host "`n$(T 'select')"
     if ($sel -eq '0' -or $sel -eq '') { return }
     if ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $Apps.Count) {
       Cmd-InstallApp $Apps[[int]$sel-1].key; Pause-Key
@@ -502,12 +559,12 @@ function Menu-Apps {
 
 function Menu-Restore {
   while ($true) {
-    Head "Restore (undo debloat)"
-    MItem 1 "Restore ONE package by name"
-    MItem 2 "Restore EVERYTHING from last backup"
-    MItem 0 "Back"
-    switch (Read-Host "`nselect") {
-      '1' { $p = Read-Host "package"; if ($p) { Cmd-Restore $p }; Pause-Key }
+    Head (T 'r_title')
+    MItem 1 (T 'r_one')
+    MItem 2 (T 'r_all')
+    MItem 0 (T 'back')
+    switch (Read-Host "`n$(T 'select')") {
+      '1' { $p = Read-Host (T 'r_pkg_prompt'); if ($p) { Cmd-Restore $p }; Pause-Key }
       '2' { Cmd-RestoreAll; Pause-Key }
       '0' { return }; '' { return }
       default { Warn "?" }
@@ -516,23 +573,24 @@ function Menu-Restore {
 }
 
 function Menu-Main {
+  Pick-Language
   while ($true) {
     Clear-Host
     Banner
     Device-Line
     Write-Host ""
-    MItem 1 "Check device"
-    MItem 2 "Backup package list"
-    MItem 3 "Debloat  (remove bloat)"
-    MItem 4 "Private DNS"
-    MItem 5 "Harden an app"
-    MItem 6 "Telemetry OFF (OS-wide)"
-    MItem 7 "Privacy apps (install)"
-    MItem 8 "Install Secure Dialer"
-    MItem 9 "Sandbox guide"
-    MItem 'r' "Restore / undo"
-    MItem 0 "Exit"
-    switch (Read-Host "`nselect") {
+    MItem 1 (T 'm_check')
+    MItem 2 (T 'm_backup')
+    MItem 3 (T 'm_debloat')
+    MItem 4 (T 'm_dns')
+    MItem 5 (T 'm_harden')
+    MItem 6 (T 'm_telemetry')
+    MItem 7 (T 'm_apps')
+    MItem 8 (T 'm_dialer')
+    MItem 9 (T 'm_sandbox')
+    MItem 'r' (T 'm_restore')
+    MItem 0 (T 'm_exit')
+    switch (Read-Host "`n$(T 'select')") {
       '1' { Cmd-Check; Pause-Key }
       '2' { Cmd-Backup; Pause-Key }
       '3' { Menu-Debloat }
@@ -543,7 +601,8 @@ function Menu-Main {
       '8' { Cmd-InstallDialer; Pause-Key }
       '9' { Cmd-SandboxInfo; Pause-Key }
       'r' { Menu-Restore }; 'R' { Menu-Restore }
-      '0' { Write-Host "`n  bye."; return }
+      'l' { Pick-Language }; 'L' { Pick-Language }
+      '0' { Write-Host ("`n  " + (T 'bye')); return }
       'q' { return }; 'Q' { return }
       '' { }
       default { Warn "?"; Start-Sleep 1 }
