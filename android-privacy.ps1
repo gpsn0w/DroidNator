@@ -1,0 +1,489 @@
+<#
+  android-privacy.ps1 — universal, no-root Android debloat & privacy hardening
+  ---------------------------------------------------------------------------
+  Windows (PowerShell) port of android-privacy.sh.
+  Works on ANY phone over ADB (USB), no root, no unlocked bootloader.
+  KEEPS Google Play Services / Play Store / Pay / notifications working.
+
+  Run it:   .\android-privacy.ps1           (interactive menu)
+  Or:       .\android-privacy.ps1 debloat all
+#>
+
+$ErrorActionPreference = 'Stop'
+$ADB = if ($env:ADB) { $env:ADB } else { 'adb' }
+$BackupDir = if ($env:BACKUP_DIR) { $env:BACKUP_DIR } else { Join-Path $HOME '.android-privacy' }
+New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
+
+# --- UI helpers ------------------------------------------------------------
+function OK   ($m){ Write-Host "  " -NoNewline; Write-Host "OK " -ForegroundColor Green -NoNewline; Write-Host $m }
+function Bad  ($m){ Write-Host "  " -NoNewline; Write-Host "x  " -ForegroundColor Red   -NoNewline; Write-Host $m }
+function Warn ($m){ Write-Host "! $m" -ForegroundColor Yellow }
+function Head ($m){ Write-Host ""; Write-Host ("> " + $m) -ForegroundColor Cyan }
+function Banner {
+@"
+  +===================================+
+  |   A N D R O I D   P R I V A C Y   |
+  |   no-root . adb . debloat+harden  |
+  +===================================+
+"@ | Write-Host -ForegroundColor Magenta
+}
+
+# --- package lists ---------------------------------------------------------
+# Never touched (so Google keeps working): gms, vending, gsf, ims — absent below.
+$GOOGLE = @(
+  'com.google.android.apps.maps','com.google.android.apps.youtube.music',
+  'com.google.android.youtube','com.google.android.apps.photos',
+  'com.google.android.apps.docs','com.google.android.apps.magazines',
+  'com.google.android.videos','com.google.android.apps.books',
+  'com.google.android.keep','com.google.android.apps.tachyon',
+  'com.google.android.apps.googleassistant','com.google.android.apps.nbu.paisa.user',
+  'com.google.android.feedback','com.google.android.apps.turbo',
+  'com.google.android.marvin.talkback','com.google.android.apps.wellbeing',
+  'com.google.android.googlequicksearchbox','com.google.android.apps.subscriptions.red',
+  'com.google.android.apps.restore'
+)
+$OEM = @(
+  'com.samsung.android.bixby.agent','com.samsung.android.bixby.wakeup',
+  'com.samsung.android.app.spage','com.samsung.android.bixbyvision.framework',
+  'com.samsung.android.visionintelligence','com.samsung.android.scloud',
+  'com.samsung.android.samsungpass','com.samsung.android.game.gamehome',
+  'com.samsung.android.game.gametools','com.samsung.android.game.gos',
+  'com.sec.android.app.samsungapps','com.samsung.android.app.tips',
+  'com.samsung.android.rubin.app','com.samsung.android.privateshare',
+  'com.samsung.android.kidsinstaller','com.samsung.android.mdx',
+  'com.facebook.services','com.facebook.system','com.facebook.appmanager','com.facebook.katana',
+  'com.miui.analytics','com.miui.msa.global','com.xiaomi.mipicks','com.miui.cleanmaster',
+  'com.miui.player','com.miui.video','com.miui.videoplayer','com.mi.globalbrowser',
+  'com.miui.bugreport','com.xiaomi.glgm','com.miui.cloudservice','com.miui.cloudbackup',
+  'com.heytap.cloud','com.coloros.gallery3d','com.oplus.games'
+)
+$SOCIAL = @(
+  'com.facebook.katana','com.facebook.orca','com.instagram.android','com.whatsapp',
+  'com.spotify.music','com.netflix.mediaclient','com.amazon.appmanager',
+  'com.amazon.mShop.android.shopping','com.linkedin.android','com.tiktok.musically',
+  'com.ss.android.ugc.trill'
+)
+
+$HardPerms = @(
+  'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.ACCESS_BACKGROUND_LOCATION','android.permission.CAMERA',
+  'android.permission.RECORD_AUDIO','android.permission.READ_CONTACTS',
+  'android.permission.WRITE_CONTACTS','android.permission.READ_SMS',
+  'android.permission.SEND_SMS','android.permission.RECEIVE_SMS',
+  'android.permission.READ_CALL_LOG','android.permission.READ_PHONE_STATE',
+  'android.permission.READ_CALENDAR','android.permission.BODY_SENSORS',
+  'android.permission.ACTIVITY_RECOGNITION','android.permission.READ_EXTERNAL_STORAGE'
+)
+
+$DialerPkg = 'io.github.securephoneapps.securedialer'
+
+# key, Name, package, source(play/fdroid), description
+$Apps = @(
+  @{ key='signal';  name='Signal';       pkg='org.thoughtcrime.securesms'; src='play';   desc='Encrypted chat & calls (SMS/WhatsApp replacement)' },
+  @{ key='rethink'; name='RethinkDNS';   pkg='com.celzero.bravedns';       src='play';   desc='No-root firewall + encrypted DNS, per-app block' },
+  @{ key='shelter'; name='Shelter';      pkg='net.typeblog.shelter';       src='fdroid'; desc='Work-profile sandbox for snoopy apps (no ADB)' },
+  @{ key='island';  name='Island';       pkg='com.oasisfeng.island';       src='play';   desc='App isolation / freeze (Insular is the F-Droid build)' },
+  @{ key='maps';    name='Organic Maps'; pkg='app.organicmaps';            src='play';   desc='Offline maps (Google Maps replacement)' },
+  @{ key='aegis';   name='Aegis';        pkg='com.beemdevelopment.aegis';  src='play';   desc='2FA authenticator (Google Authenticator replacement)' }
+)
+
+# --- adb helpers -----------------------------------------------------------
+function Die ($m){ Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
+
+function Adb { & $ADB @args }
+
+function Need-Adb {
+  if (-not (Get-Command $ADB -ErrorAction SilentlyContinue)) {
+    Die "adb not found. Install Android platform-tools (or run install.ps1)."
+  }
+  $n = @(& $ADB devices | Select-Object -Skip 1 | Where-Object { $_ -match "`tdevice$" }).Count
+  if ($n -lt 1) { Die "No device in 'device' state. Enable USB debugging and authorize the PC." }
+  if ($n -gt 1) { Die "Multiple devices. Set ANDROID_SERIAL to pick one." }
+}
+
+function Has-Device {
+  if (-not (Get-Command $ADB -ErrorAction SilentlyContinue)) { return $false }
+  try { $n = @(& $ADB devices | Select-Object -Skip 1 | Where-Object { $_ -match "`tdevice$" }).Count }
+  catch { return $false }
+  return ($n -ge 1)
+}
+
+function Pkgs-For ($cat) {
+  switch ($cat) {
+    'google' { $GOOGLE }
+    'oem'    { $OEM }
+    'social' { $SOCIAL }
+    'all'    { $GOOGLE + $OEM + $SOCIAL }
+    default  { Die "Unknown category '$cat'. Use: google oem social all" }
+  }
+}
+
+function Installed-User0 {
+  (& $ADB shell pm list packages --user 0 2>$null) -replace '^package:','' -replace "`r",'' |
+    Where-Object { $_ -ne '' }
+}
+
+# --- commands --------------------------------------------------------------
+function Cmd-Check {
+  Banner; Need-Adb
+  Head "Device connected"
+  OK ("vendor:  " + ((& $ADB shell getprop ro.product.manufacturer) -replace "`r",''))
+  OK ("model:   " + ((& $ADB shell getprop ro.product.model) -replace "`r",''))
+  OK ("android: " + ((& $ADB shell getprop ro.build.version.release) -replace "`r",''))
+  OK ("DNS mode: " + ((& $ADB shell settings get global private_dns_mode) -replace "`r",''))
+}
+
+function Cmd-Backup {
+  Need-Adb
+  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+  $f = Join-Path $BackupDir "packages-$stamp.txt"
+  Installed-User0 | Sort-Object | Set-Content -Encoding ASCII $f
+  Copy-Item $f (Join-Path $BackupDir 'packages-latest.txt') -Force
+  OK ("Saved " + (Get-Content $f).Count + " packages to $f")
+  Write-Host "  keep this file — your restore reference" -ForegroundColor DarkGray
+}
+
+function Cmd-List ($cat='all') {
+  Need-Adb
+  $present = Installed-User0
+  Head "Removable in '$cat' (present on THIS device)"
+  $found = 0
+  foreach ($p in (Pkgs-For $cat)) {
+    if ($present -contains $p) { Write-Host "  . $p" -ForegroundColor Yellow; $found++ }
+  }
+  Write-Host ("  total: $found") -ForegroundColor White
+}
+
+function Cmd-Debloat ($cat='all') {
+  Need-Adb
+  Cmd-Backup | Out-Null
+  Warn "About to disable these for user 0 (reversible, APK kept):"
+  Cmd-List $cat
+  Write-Host ""
+  $ans = Read-Host "Proceed? type yes"
+  if ($ans -ne 'yes') { Warn "Aborted."; return }
+  $present = Installed-User0
+  $done = 0; $skip = 0
+  Head "Removing"
+  foreach ($p in (Pkgs-For $cat)) {
+    if ($present -notcontains $p) { $skip++; continue }
+    $r = & $ADB shell pm uninstall -k --user 0 $p 2>$null
+    if ($r -match 'Success') { OK $p; $done++ } else { Bad "$p (protected/absent)"; $skip++ }
+  }
+  Write-Host ""
+  Write-Host ("removed $done . skipped $skip . reboot recommended") -ForegroundColor Green
+}
+
+function Cmd-Dns ($dnsHost='dns.adguard.com') {
+  Need-Adb
+  & $ADB shell settings put global private_dns_mode hostname | Out-Null
+  & $ADB shell settings put global private_dns_specifier $dnsHost | Out-Null
+  OK "Private DNS (DoT) set to: $dnsHost"
+}
+
+function Cmd-DnsOff {
+  Need-Adb
+  & $ADB shell settings put global private_dns_mode off | Out-Null
+  Write-Host "Private DNS turned OFF."
+}
+
+function Cmd-Restore ($pkg) {
+  Need-Adb
+  if (-not $pkg) { Die "Usage: restore <package>" }
+  & $ADB shell cmd package install-existing $pkg | Out-Null
+  Write-Host "Re-enabled $pkg"
+}
+
+function Cmd-RestoreAll {
+  Need-Adb
+  $f = Join-Path $BackupDir 'packages-latest.txt'
+  if (-not (Test-Path $f)) { Die "No backup at $f. Run backup before debloating next time." }
+  $now = Installed-User0
+  $n = 0
+  foreach ($p in (Get-Content $f)) {
+    if ($p -and ($now -notcontains $p)) {
+      & $ADB shell cmd package install-existing $p 2>$null | Out-Null
+      Write-Host "restored $p"; $n++
+    }
+  }
+  Write-Host "Restored $n packages from backup."
+}
+
+function Cmd-Perms ($pkg) {
+  Need-Adb
+  if (-not $pkg) { Die "Usage: perms <package>" }
+  $dump = & $ADB shell dumpsys package $pkg
+  $show = $false
+  foreach ($line in $dump) {
+    if ($line -match 'requested permissions:') { $show = $true }
+    if ($line -match 'install permissions:')   { break }
+    if ($show) { Write-Host $line }
+  }
+}
+
+function Cmd-Harden ($pkg) {
+  Need-Adb
+  if (-not $pkg) { Die "Usage: harden <package>" }
+  Write-Host "Revoking sensitive permissions from $pkg ..."
+  foreach ($perm in $HardPerms) {
+    & $ADB shell pm revoke $pkg $perm 2>$null | Out-Null
+    Write-Host "  revoked $perm"
+  }
+  foreach ($op in 'COARSE_LOCATION','FINE_LOCATION','CAMERA','RECORD_AUDIO','READ_CLIPBOARD','READ_CONTACTS','GET_USAGE_STATS','BODY_SENSORS') {
+    & $ADB shell appops set $pkg $op deny 2>$null | Out-Null
+  }
+  Write-Host "Done. $pkg can no longer reach location/mic/camera/contacts/clipboard."
+}
+
+function Cmd-RestrictBg ($pkg) {
+  Need-Adb
+  if (-not $pkg) { Die "Usage: restrict-bg <package>" }
+  & $ADB shell appops set $pkg RUN_IN_BACKGROUND deny 2>$null | Out-Null
+  & $ADB shell appops set $pkg RUN_ANY_IN_BACKGROUND deny 2>$null | Out-Null
+  Write-Host "Background run denied for $pkg."
+}
+
+function Cmd-SensorsOff ($pkg) {
+  Need-Adb
+  if (-not $pkg) { Die "Usage: sensors-off <package>" }
+  foreach ($op in 'BODY_SENSORS','READ_CLIPBOARD','WRITE_CLIPBOARD','GET_USAGE_STATS','SYSTEM_ALERT_WINDOW','BOOT_COMPLETED','VIBRATE') {
+    & $ADB shell appops set $pkg $op deny 2>$null | Out-Null
+  }
+  Write-Host "Sensors/clipboard/overlay/autostart denied for $pkg."
+}
+
+function Cmd-TelemetryOff {
+  Need-Adb
+  Write-Host "Disabling OS-level usage & crash reporting ..."
+  & $ADB shell settings put secure send_action_app_error 0 2>$null | Out-Null
+  & $ADB shell settings put global assisted_gps_enabled 0 2>$null | Out-Null
+  & $ADB shell appops set com.google.android.gms GET_USAGE_STATS deny 2>$null | Out-Null
+  Write-Host "Done. Reset the Advertising ID in Settings > Privacy > Ads (not possible via ADB)."
+}
+
+function Cmd-SandboxInfo {
+@"
+SANDBOXING WITHOUT ROOT — three real options
+=============================================
+1) WORK PROFILE via Shelter (F-Droid) or Island — a separate container;
+   apps inside cannot see your main contacts/files/accounts. Freeze them so
+   they never run in the background.
+2) PRIVATE SPACE (Android 15+, built in) — Settings > Security & privacy >
+   Private Space. Hidden, separately-encrypted profile with its own Play Store.
+3) RethinkDNS — on-device firewall + DNS, per-app internet block, no root.
+
+Recommended: debloat + harden + Private DNS (or RethinkDNS) + a work profile
+for every snoopy social app. Google keeps working throughout.
+"@ | Write-Host
+}
+
+function Cmd-InstallDialer ($apk) {
+  Need-Adb
+  if (-not $apk) {
+    $cands = @('.\SecureDialer-debug.apk')
+    if ($PSScriptRoot) { $cands = @((Join-Path $PSScriptRoot 'SecureDialer-debug.apk')) + $cands }
+    foreach ($c in $cands) { if (Test-Path $c) { $apk = $c; break } }
+  }
+  if (-not $apk -or -not (Test-Path $apk)) { Die "APK not found. Usage: install-dialer <path>" }
+  Head "Installing Secure Dialer"
+  OK "apk: $apk"
+  $r = & $ADB install -r -g -d $apk 2>&1
+  if ($r -notmatch 'Success') { $r = & $ADB install -r -d $apk 2>&1 }
+  if ($r -match 'Success') { OK "installed $DialerPkg" }
+  else { Die "Install failed. Enable 'Install via USB' in Developer options and retry." }
+  Write-Host ""
+  Warn "Make it your default phone app to enable call recording:"
+  Write-Host "  Settings > Apps > Default apps > Phone app > Secure Dialer" -ForegroundColor DarkGray
+  Write-Host "  Two-way recording needs a privileged source (custom ROM). On stock it records your mic only." -ForegroundColor DarkGray
+}
+
+function Cmd-InstallApp ($key) {
+  Need-Adb
+  if (-not $key) { Die "Usage: install-app <name>" }
+  $a = $Apps | Where-Object { $_.key -eq $key } | Select-Object -First 1
+  if (-not $a) { Die "Unknown app '$key'. Run 'apps' for the list." }
+  $url = if ($a.src -eq 'play') { "market://details?id=$($a.pkg)" } else { "https://f-droid.org/packages/$($a.pkg)/" }
+  Head "Opening $($a.name) on the phone"
+  OK $a.desc
+  & $ADB shell am start -a android.intent.action.VIEW -d $url 2>$null | Out-Null
+  OK "store page opened — tap Install on the device"
+  if ($a.src -eq 'fdroid') { Warn "Needs the F-Droid app installed first (get it from f-droid.org)." }
+}
+
+# --- menus -----------------------------------------------------------------
+function Pause-Key { Write-Host ""; Read-Host "press Enter to continue" | Out-Null }
+
+function Device-Line {
+  if (Has-Device) {
+    $v = (& $ADB shell getprop ro.product.manufacturer) -replace "`r",''
+    $m = (& $ADB shell getprop ro.product.model) -replace "`r",''
+    $o = (& $ADB shell getprop ro.build.version.release) -replace "`r",''
+    $d = (& $ADB shell settings get global private_dns_mode) -replace "`r",''
+    Write-Host "  * " -ForegroundColor Green -NoNewline
+    Write-Host "$v $m . Android $o . DNS: $d"
+  } else {
+    Write-Host "  * " -ForegroundColor Red -NoNewline
+    Write-Host "no device — connect USB, enable USB debugging, authorize"
+  }
+}
+
+function MItem ($k,$t){ Write-Host "  $k  " -ForegroundColor Cyan -NoNewline; Write-Host $t }
+
+function Menu-Debloat {
+  while ($true) {
+    Head "Debloat (reversible . keeps Google working)"
+    MItem 1 "List what would be removed (all)"
+    MItem 2 "Remove Google extras (Maps/YT/Photos...)"
+    MItem 3 "Remove OEM bloat (Samsung/Xiaomi/...)"
+    MItem 4 "Remove social (FB/IG/TikTok...)"
+    MItem 5 "Remove EVERYTHING above"
+    MItem 0 "Back"
+    switch (Read-Host "`nselect") {
+      '1' { Cmd-List all; Pause-Key }
+      '2' { Cmd-Debloat google; Pause-Key }
+      '3' { Cmd-Debloat oem; Pause-Key }
+      '4' { Cmd-Debloat social; Pause-Key }
+      '5' { Cmd-Debloat all; Pause-Key }
+      '0' { return }
+      ''  { return }
+      default { Warn "?" }
+    }
+  }
+}
+
+function Menu-Dns {
+  while ($true) {
+    Head "Private DNS (DoT, encrypted)"
+    MItem 1 "AdGuard    (dns.adguard.com)"
+    MItem 2 "Cloudflare (one.one.one.one)"
+    MItem 3 "Quad9      (dns.quad9.net)"
+    MItem 4 "Custom hostname..."
+    MItem 5 "Turn OFF (automatic)"
+    MItem 0 "Back"
+    switch (Read-Host "`nselect") {
+      '1' { Cmd-Dns 'dns.adguard.com'; Pause-Key }
+      '2' { Cmd-Dns 'one.one.one.one'; Pause-Key }
+      '3' { Cmd-Dns 'dns.quad9.net'; Pause-Key }
+      '4' { $h = Read-Host "hostname"; if ($h) { Cmd-Dns $h }; Pause-Key }
+      '5' { Cmd-DnsOff; Pause-Key }
+      '0' { return }; '' { return }
+      default { Warn "?" }
+    }
+  }
+}
+
+function Menu-Harden {
+  $p = Read-Host "package name (e.g. com.facebook.katana)"
+  if (-not $p) { return }
+  while ($true) {
+    Head "Harden $p"
+    MItem 1 "Revoke location/cam/mic/contacts/SMS..."
+    MItem 2 "Block background run"
+    MItem 3 "Deny sensors/clipboard/overlay/autostart"
+    MItem 4 "Show its granted permissions"
+    MItem 0 "Back"
+    switch (Read-Host "`nselect") {
+      '1' { Cmd-Harden $p; Pause-Key }
+      '2' { Cmd-RestrictBg $p; Pause-Key }
+      '3' { Cmd-SensorsOff $p; Pause-Key }
+      '4' { Cmd-Perms $p; Pause-Key }
+      '0' { return }; '' { return }
+      default { Warn "?" }
+    }
+  }
+}
+
+function Menu-Apps {
+  while ($true) {
+    Head "Privacy apps — opens the store page ON the phone"
+    for ($i=0; $i -lt $Apps.Count; $i++) {
+      $a = $Apps[$i]
+      Write-Host ("  {0}  " -f ($i+1)) -ForegroundColor Cyan -NoNewline
+      Write-Host ("{0,-13} " -f $a.name) -NoNewline
+      Write-Host ("{0} ({1})" -f $a.desc, $a.src) -ForegroundColor DarkGray
+    }
+    MItem 0 "Back"
+    $sel = Read-Host "`nselect"
+    if ($sel -eq '0' -or $sel -eq '') { return }
+    if ($sel -match '^\d+$' -and [int]$sel -ge 1 -and [int]$sel -le $Apps.Count) {
+      Cmd-InstallApp $Apps[[int]$sel-1].key; Pause-Key
+    } else { Warn "?" }
+  }
+}
+
+function Menu-Restore {
+  while ($true) {
+    Head "Restore (undo debloat)"
+    MItem 1 "Restore ONE package by name"
+    MItem 2 "Restore EVERYTHING from last backup"
+    MItem 0 "Back"
+    switch (Read-Host "`nselect") {
+      '1' { $p = Read-Host "package"; if ($p) { Cmd-Restore $p }; Pause-Key }
+      '2' { Cmd-RestoreAll; Pause-Key }
+      '0' { return }; '' { return }
+      default { Warn "?" }
+    }
+  }
+}
+
+function Menu-Main {
+  while ($true) {
+    Clear-Host
+    Banner
+    Device-Line
+    Write-Host ""
+    MItem 1 "Check device"
+    MItem 2 "Backup package list"
+    MItem 3 "Debloat  (remove bloat)"
+    MItem 4 "Private DNS"
+    MItem 5 "Harden an app"
+    MItem 6 "Telemetry OFF (OS-wide)"
+    MItem 7 "Privacy apps (install)"
+    MItem 8 "Install Secure Dialer"
+    MItem 9 "Sandbox guide"
+    MItem 'r' "Restore / undo"
+    MItem 0 "Exit"
+    switch (Read-Host "`nselect") {
+      '1' { Cmd-Check; Pause-Key }
+      '2' { Cmd-Backup; Pause-Key }
+      '3' { Menu-Debloat }
+      '4' { Menu-Dns }
+      '5' { Menu-Harden }
+      '6' { Cmd-TelemetryOff; Pause-Key }
+      '7' { Menu-Apps }
+      '8' { Cmd-InstallDialer; Pause-Key }
+      '9' { Cmd-SandboxInfo; Pause-Key }
+      'r' { Menu-Restore }; 'R' { Menu-Restore }
+      '0' { Write-Host "`n  bye."; return }
+      'q' { return }; 'Q' { return }
+      '' { }
+      default { Warn "?"; Start-Sleep 1 }
+    }
+  }
+}
+
+# --- dispatch --------------------------------------------------------------
+$cmd = if ($args.Count -ge 1) { $args[0] } else { '' }
+$rest = if ($args.Count -ge 2) { $args[1..($args.Count-1)] } else { @() }
+
+switch ($cmd) {
+  'check'         { Cmd-Check }
+  'backup'        { Cmd-Backup }
+  'list'          { Cmd-List ($rest[0]) }
+  'debloat'       { Cmd-Debloat ($rest[0]) }
+  'dns'           { Cmd-Dns ($rest[0]) }
+  'dns-off'       { Cmd-DnsOff }
+  'restore'       { Cmd-Restore ($rest[0]) }
+  'restore-all'   { Cmd-RestoreAll }
+  'harden'        { Cmd-Harden ($rest[0]) }
+  'restrict-bg'   { Cmd-RestrictBg ($rest[0]) }
+  'sensors-off'   { Cmd-SensorsOff ($rest[0]) }
+  'perms'         { Cmd-Perms ($rest[0]) }
+  'telemetry-off' { Cmd-TelemetryOff }
+  'sandbox-info'  { Cmd-SandboxInfo }
+  'install-dialer'{ Cmd-InstallDialer ($rest[0]) }
+  'install-app'   { Cmd-InstallApp ($rest[0]) }
+  'menu'          { Menu-Main }
+  ''              { Menu-Main }
+  default         { Warn "Unknown command '$cmd'. Run with no arguments for the menu." }
+}
